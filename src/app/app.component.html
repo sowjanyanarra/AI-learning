@@ -1,0 +1,160 @@
+<!-- Header -->
+<div class="header">
+  <div class="header-inner">
+    <div class="header-title-row">
+      <div class="header-icon" [style.background]="'linear-gradient(135deg, ' + activeStyle.color + '33, ' + activeStyle.color + '66)'"
+           [style.border]="'1.5px solid ' + activeStyle.color + '88'">⬡</div>
+      <div>
+        <h1 class="title">Angular Q&amp;A <span [style.color]="activeStyle.color">Assistant</span></h1>
+        <p class="subtitle">PROMPT ENGINEERING · ROLE PROMPTING · FEW-SHOT LEARNING</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="main">
+
+  <!-- Style Selector -->
+  <div class="section">
+    <p class="section-label">Prompt Style</p>
+    <div class="style-grid">
+      <button *ngFor="let s of styles"
+              class="style-btn"
+              [class.active]="activeStyle.id === s.id"
+              [style.background]="activeStyle.id === s.id ? 'linear-gradient(135deg, ' + s.color + '18, ' + s.color + '08)' : '#0d1117'"
+              [style.border]="activeStyle.id === s.id ? '1.5px solid ' + s.color + '88' : '1.5px solid #21262d'"
+              (click)="selectStyle(s)">
+        <div class="style-dot" [style.background]="activeStyle.id === s.id ? s.color : '#30363d'"></div>
+        <div>
+          <div class="style-label" [style.color]="activeStyle.id === s.id ? s.color : '#8b949e'">{{ s.label }}</div>
+          <div class="style-desc">{{ s.desc }}</div>
+        </div>
+      </button>
+    </div>
+  </div>
+
+  <!-- Preset Questions -->
+  <div class="section">
+    <p class="section-label">Quick Questions</p>
+    <div class="preset-wrap">
+      <button *ngFor="let q of presetQuestions"
+              class="preset-btn"
+              (mouseenter)="$any($event.currentTarget).style.borderColor = activeStyle.color + '77'; $any($event.currentTarget).style.color = activeStyle.color"
+              (mouseleave)="$any($event.currentTarget).style.borderColor = '#21262d'; $any($event.currentTarget).style.color = '#8b949e'"
+              (click)="askPreset(q)">
+        {{ q }}
+      </button>
+    </div>
+  </div>
+
+  <!-- Input -->
+  <div class="input-box" (focusin)="$any($event.currentTarget).style.borderColor = activeStyle.color + '88'"
+       (focusout)="$any($event.currentTarget).style.borderColor = '#21262d'">
+    <input [(ngModel)]="question"
+           (keydown.enter)="askQuestion()"
+           placeholder="Ask anything about Angular..."
+           class="question-input" />
+    <button class="ask-btn"
+            [disabled]="loading || !question.trim()"
+            [style.background]="loading || !question.trim() ? '#21262d' : 'linear-gradient(135deg, ' + activeStyle.color + ', ' + activeStyle.color + 'bb)'"
+            [style.color]="loading || !question.trim() ? '#6e7681' : '#0d1117'"
+            [style.cursor]="loading || !question.trim() ? 'not-allowed' : 'pointer'"
+            (click)="askQuestion()">
+      {{ loading ? 'Thinking...' : 'Ask →' }}
+    </button>
+  </div>
+
+  <!-- Loading -->
+  <div *ngIf="loading" class="loading-box" [style.border]="'1px solid ' + activeStyle.color + '44'">
+    <div class="spinner" [style.border]="'2px solid ' + activeStyle.color + '33'"
+         [style.borderTop]="'2px solid ' + activeStyle.color"></div>
+    <div>
+      <div class="loading-text" [style.color]="activeStyle.color">Generating response...</div>
+      <div class="loading-sub">Using: {{ activeStyle.label }} style with few-shot examples</div>
+    </div>
+  </div>
+
+  <!-- Error -->
+  <div *ngIf="error" class="error-box">{{ error }}</div>
+
+  <!-- Answer -->
+  <div *ngIf="answer && !loading" #answerSection class="answer-box" [style.border]="'1px solid ' + activeStyle.color + '44'">
+    <div class="answer-header" [style.background]="'linear-gradient(90deg, ' + activeStyle.color + '0d, transparent)'"
+         [style.borderBottom]="'1px solid ' + activeStyle.color + '22'">
+      <div class="answer-meta">
+        <div class="meta-dot" [style.background]="activeStyle.color"></div>
+        <span class="meta-style" [style.color]="activeStyle.color">{{ activeStyle.label }}</span>
+        <span class="meta-sub">· Role Prompting + Few-Shot</span>
+      </div>
+      <button class="prompt-toggle-btn" (click)="togglePrompt()">
+        {{ showPrompt ? 'Hide' : 'View' }} Prompt
+      </button>
+    </div>
+    <div class="answer-body">
+      <ng-container *ngFor="let block of parseAnswer(answer)">
+        <!-- Code block -->
+        <div *ngIf="block.type === 'code'" class="code-block">
+          <div *ngIf="block.lang" class="code-lang">{{ block.lang }}</div>
+          <pre class="code-pre">{{ block.content }}</pre>
+        </div>
+        <!-- Text block -->
+        <ng-container *ngIf="block.type === 'text'">
+          <div *ngIf="!block.content.trim()" class="spacer"></div>
+          <p *ngIf="block.content.trim()" class="answer-text" [style.paddingLeft]="isBullet(block.content) ? '8px' : '0'">
+            <ng-container *ngFor="let seg of parseInlineMarkdown(block.content)">
+              <strong *ngIf="seg.kind === 'bold'">{{ seg.text }}</strong>
+              <code *ngIf="seg.kind === 'code'" class="inline-code">{{ seg.text }}</code>
+              <span *ngIf="seg.kind === 'plain'">{{ seg.text }}</span>
+            </ng-container>
+          </p>
+        </ng-container>
+      </ng-container>
+    </div>
+  </div>
+
+  <!-- Prompt Inspector -->
+  <div *ngIf="showPrompt && promptPreview" class="prompt-inspector">
+    <div class="inspector-header">
+      <span class="inspector-title">🔬 Engineered Prompt Inspector</span>
+    </div>
+    <div class="inspector-body">
+      <div class="inspector-section">
+        <div class="inspector-label red">System Prompt (Role)</div>
+        <div class="inspector-content red-border">{{ promptPreview.system }}</div>
+      </div>
+      <div class="inspector-section">
+        <div class="inspector-label orange">User Message (Few-Shot + Question)</div>
+        <div class="inspector-content orange-border scrollable">{{ promptPreview.user }}</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- History -->
+  <div *ngIf="history.length > 0" class="section">
+    <p class="section-label">Recent Questions</p>
+    <div class="history-list">
+      <div *ngFor="let item of history"
+           class="history-item"
+           (mouseenter)="$any($event.currentTarget).style.borderColor = item.color + '55'"
+           (mouseleave)="$any($event.currentTarget).style.borderColor = '#21262d'"
+           (click)="reask(item)">
+        <div class="history-dot" [style.background]="item.color"></div>
+        <div class="history-text">
+          <div class="history-question">{{ item.question }}</div>
+          <div class="history-style">{{ item.style }}</div>
+        </div>
+        <span class="history-arrow">↗</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Legend -->
+  <div class="legend">
+    <div *ngFor="let item of legendItems" class="legend-item">
+      <div class="legend-icon" [style.color]="item.color">{{ item.icon }}</div>
+      <div class="legend-label">{{ item.label }}</div>
+      <div class="legend-desc">{{ item.desc }}</div>
+    </div>
+  </div>
+
+</div>
